@@ -1,0 +1,19 @@
+# Build artifacts
+build/
+MON.dat
+MON.sym
+CTC-HTML-REPORT/
+*.gcda
+*.gcno
+*.gcov
+
+# C / editor artifacts
+*.o
+*.obj
+*.exe
+*.out
+*.a
+*.so
+*.dylib
+.vscode/
+.DS_Store

@@ -1,0 +1,23 @@
+# Navegue até a pasta do projeto
+cd "/home/ricardo/Área de trabalho/Alerta_GPWS"
+
+# Compilar a demonstração
+make
+
+# Executar a demonstração
+make run
+
+# Executar os testes unitários
+make test
+
+# Executar com sanitizers (ASan + UBSan)
+make sanitize
+
+# Gerar cobertura com gcov
+make coverage
+
+# Limpar arquivos gerados
+make clean
+
+# Ver a lista de comandos disponíveis
+make help

@@ -1,0 +1,667 @@
+======================================================================
+       GUIA DE ESTUDOS DE V&V PARA O SETOR AERONÁUTICO (DO-178C)
+======================================================================
+
+AVISO IMPORTANTE
+----------------
+Este material é um guia introdutório para estudo e portfólio. Ele não
+substitui o texto oficial da RTCA DO-178C/ED-12C, os documentos associados,
+o plano de certificação do projeto nem a orientação da autoridade competente.
+
+
+1. O PAPEL DO ENGENHEIRO DE VERIFICAÇÃO E VALIDAÇÃO (V&V)
+--------------------------------------------------------
+O profissional de V&V busca evidências objetivas de que o software satisfaz
+seus requisitos e de que erros foram identificados antes da entrada em serviço.
+
+Perguntas fundamentais:
+
+  - Validação: estamos construindo o produto correto para a necessidade?
+  - Verificação: estamos construindo corretamente o produto especificado?
+
+Atividades comuns:
+
+  - revisar requisitos quanto a clareza, consistência e testabilidade;
+  - revisar arquitetura, projeto detalhado e código-fonte;
+  - criar casos, procedimentos e dados de teste;
+  - testar condições normais, limites, robustez e entradas inválidas;
+  - comparar resultados reais com resultados esperados;
+  - analisar cobertura de requisitos e cobertura estrutural;
+  - investigar código não coberto, comportamento inesperado e anomalias;
+  - manter rastreabilidade bidirecional entre requisitos, código e testes;
+  - registrar resultados reproduzíveis e evidências auditáveis;
+  - confirmar que correções não introduziram regressões.
+
+V&V não consiste apenas em "rodar testes". Revisões, análises, cobertura,
+rastreabilidade, controle de configuração e tratamento de anomalias também
+fazem parte da construção da evidência.
+
+
+2. DO-178C E NÍVEIS DE SOFTWARE (DAL A A DAL E)
+------------------------------------------------
+DO-178C fornece objetivos para os processos de software de sistemas e
+equipamentos aeronáuticos. A classificação resulta da avaliação de segurança
+do sistema e da severidade da condição de falha para a qual o software pode
+contribuir. Não se deve determinar o DAL apenas pelo nome do equipamento.
+
+  - DAL A: uma falha do software pode contribuir para uma condição
+    catastrófica.
+
+  - DAL B: pode contribuir para uma condição perigosa/severa-maior
+    (hazardous/severe-major).
+
+  - DAL C: pode contribuir para uma condição de falha maior (major).
+
+  - DAL D: pode contribuir para uma condição de falha menor (minor).
+
+  - DAL E: não afeta a capacidade operacional da aeronave nem aumenta a
+    carga de trabalho da tripulação; DO-178C não estabelece objetivos para
+    o desenvolvimento desse software.
+
+Quanto maior a severidade, maior o rigor dos objetivos, das evidências e da
+independência de determinadas atividades de verificação.
+
+Resumo didático da cobertura estrutural normalmente associada aos níveis:
+
+  - DAL A: cobertura de instrução + decisão + MC/DC;
+  - DAL B: cobertura de instrução + decisão;
+  - DAL C: cobertura de instrução;
+  - DAL D e E: esses objetivos de cobertura estrutural não se aplicam da
+    mesma forma.
+
+Alcançar 100% de uma métrica não certifica um software. Cobertura demonstra
+o que foi exercitado, mas não demonstra sozinha que os requisitos estão
+corretos ou que os testes detectam todos os defeitos.
+
+
+3. COBERTURA DE REQUISITOS E COBERTURA ESTRUTURAL
+-------------------------------------------------
+Cobertura de requisitos responde:
+
+  "Cada requisito possui testes que demonstram seu comportamento?"
+
+Cobertura estrutural responde:
+
+  "Quais partes da estrutura do código foram exercitadas pelos testes
+   baseados em requisitos?"
+
+O fluxo correto não é criar testes apenas para aumentar uma porcentagem.
+Primeiro derivam-se testes dos requisitos. Depois, analisa-se a cobertura para
+encontrar lacunas, como:
+
+  - requisito sem teste suficiente;
+  - teste incompleto;
+  - requisito ausente;
+  - código defensivo que precisa de análise;
+  - código morto ou desativado;
+  - comportamento não pretendido.
+
+Cada lacuna precisa ser explicada e resolvida de maneira tecnicamente
+justificável. Simplesmente excluir código do relatório não resolve a causa.
+
+
+4. O QUE É MC/DC?
+-------------------
+MC/DC significa Modified Condition/Decision Coverage.
+
+Seu objetivo é demonstrar que cada condição atômica dentro de uma decisão
+pode, de forma independente, alterar o resultado final dessa decisão.
+
+Exemplo:
+
+    if (A && B && C)
+
+Um conjunto didático de testes seria:
+
+    Caso    A       B       C       Resultado
+    ----    -----   -----   -----   ---------
+    T1      true    true    true    true
+    T2      false   true    true    false
+    T3      true    false   true    false
+    T4      true    true    false   false
+
+Pares de independência:
+
+  - A: comparar T1 com T2;
+  - B: comparar T1 com T3;
+  - C: comparar T1 com T4.
+
+Em cada par, apenas a condição analisada muda e o resultado da decisão também
+muda. Para expressões com OR, combinações, curto-circuito, condições acopladas
+ou ocorrências repetidas, a seleção dos pares pode exigir análise adicional.
+
+MC/DC não significa testar todas as 2^N combinações. Ele busca demonstrar
+independência com um conjunto menor e tecnicamente adequado de casos.
+
+
+5. EXEMPLO MC/DC DO PROJETO GPWS
+--------------------------------
+Decisão simplificada:
+
+    if (low_altitude && excessive_descent)
+
+Matriz mínima:
+
+    Caso    low_altitude    excessive_descent    Resultado
+    ----    ------------    ------------------    ---------
+    G1      true            true                  true
+    G2      false           true                  false
+    G3      true            false                 false
+
+  - Independência de low_altitude: comparar G1 com G2.
+  - Independência de excessive_descent: comparar G1 com G3.
+
+O projeto mantém a matriz completa em docs/MCDC_MATRIX.md.
+
+
+6. O PAPEL DO TESTWELL CTC++
+----------------------------
+O Testwell CTC++ é uma ferramenta de análise de cobertura para C e C++.
+
+Ele não cria automaticamente os testes nem decide se os requisitos estão
+corretos. O engenheiro continua responsável por requisitos, resultados
+esperados, casos de teste e análise das lacunas.
+
+Fluxo básico:
+
+  1. Instrumentar o código durante a compilação.
+  2. Executar os testes sobre o programa instrumentado.
+  3. Coletar os dados de execução.
+  4. Gerar e revisar os relatórios.
+
+Exemplo conceitual com versões atuais da ferramenta:
+
+    ctc -i m gcc ...
+    ./test_runner_instrumentado
+    ctcreport MON.sym MON.dat -measures mcdc,d,s,f
+
+Arquivos normalmente produzidos:
+
+  - MON.sym: descrição dos pontos instrumentados;
+  - MON.dat: contadores obtidos durante a execução;
+  - relatório HTML: visão de funções, instruções, decisões e MC/DC.
+
+No projeto GPWS, o comando automatizado é:
+
+    make ctc
+
+O relatório esperado será:
+
+    build/ctc/html/index.html
+
+
+7. DIRETRIZES PARA C EMBARCADO SEGURO
+--------------------------------------
+MISRA C é um conjunto de diretrizes amplamente utilizado para reduzir
+comportamentos ambíguos, perigosos ou difíceis de verificar na linguagem C.
+O padrão adotado e os desvios permitidos dependem dos planos e processos do
+projeto. DO-178C não determina que todo projeto use especificamente MISRA C.
+
+Práticas importantes:
+
+  - evitar ou controlar rigorosamente alocação dinâmica;
+  - evitar recursão quando não for possível demonstrar limite seguro de pilha;
+  - usar tipos e conversões de forma explícita;
+  - controlar overflow, underflow e divisão por zero;
+  - validar faixas e estados das entradas;
+  - evitar comportamento indefinido;
+  - limitar complexidade e efeitos colaterais;
+  - inicializar dados antes do uso;
+  - verificar retornos relevantes;
+  - documentar unidades físicas e intervalos;
+  - habilitar avisos rigorosos do compilador;
+  - usar análise estática e justificar desvios.
+
+Neste simulador GPWS foram adotadas restrições deliberadas:
+
+  - nenhuma alocação dinâmica no código de produção;
+  - nenhuma recursão;
+  - inteiros persistentes com largura definida;
+  - memória estática e limitada;
+  - contadores com saturação;
+  - validação de faixas, NaN e infinito;
+  - compilação com avisos tratados como erro;
+  - execução com sanitizadores no ambiente de desenvolvimento.
+
+Observação: uint8_t e int32_t possuem largura definida quando fornecidos pela
+implementação. O tamanho e a representação de enum, bool e float ainda exigem
+premissas ou verificações específicas do compilador e do alvo.
+
+
+8. TESTES BASEADOS EM REQUISITOS
+--------------------------------
+Um bom caso de teste deve registrar pelo menos:
+
+  - identificador único;
+  - requisito associado;
+  - objetivo do teste;
+  - condições iniciais;
+  - entradas e unidades;
+  - procedimento;
+  - resultado esperado;
+  - resultado obtido;
+  - critério de aprovação;
+  - configuração de hardware/software;
+  - versão do código e das ferramentas;
+  - evidência de execução;
+  - situação final: aprovado, reprovado ou bloqueado.
+
+Categorias importantes:
+
+  - comportamento nominal;
+  - valores mínimos e máximos;
+  - valores imediatamente abaixo e acima dos limites;
+  - entradas inválidas;
+  - transições de estado;
+  - falhas e recuperação;
+  - temporização e sequências;
+  - robustez;
+  - regressão.
+
+
+9. RASTREABILIDADE
+------------------
+Uma cadeia simplificada de rastreabilidade pode ser representada como:
+
+    requisito de sistema
+            |
+            v
+    requisito de software de alto nível
+            |
+            v
+    requisito de baixo nível / arquitetura
+            |
+            v
+         código
+            |
+            v
+    caso e procedimento de teste
+            |
+            v
+    resultado e evidência
+
+A rastreabilidade deve funcionar nos dois sentidos:
+
+  - do requisito até a evidência de verificação;
+  - do código ou teste de volta ao requisito que o justifica.
+
+Isso ajuda a localizar requisito sem implementação, código sem requisito,
+teste sem objetivo e impacto de uma modificação.
+
+
+10. INDEPENDÊNCIA NA VERIFICAÇÃO
+-----------------------------------
+Independência significa que determinadas atividades sejam realizadas ou
+confirmadas por uma pessoa ou organização diferente daquela que produziu o
+artefato. O grau exigido depende do objetivo e do nível do software.
+
+Mesmo em um projeto individual de portfólio, é possível demonstrar a ideia:
+
+  - separar requisitos, implementação e testes;
+  - registrar revisões com checklist;
+  - automatizar resultados reproduzíveis;
+  - pedir revisão externa dos requisitos e da matriz MC/DC;
+  - evitar considerar apenas a opinião do autor como evidência suficiente.
+
+
+11. DOCUMENTOS RELACIONADOS PARA ESTUDO
+---------------------------------------
+  - DO-178C / ED-12C: processos de software aeronáutico;
+  - DO-330 / ED-215: qualificação de ferramentas;
+  - DO-331: suplemento para desenvolvimento baseado em modelos;
+  - DO-332: suplemento para tecnologia orientada a objetos;
+  - DO-333: suplemento para métodos formais;
+  - ARP4754A: desenvolvimento de aeronaves e sistemas;
+  - ARP4761: métodos e processos de avaliação de segurança;
+  - MISRA C: diretrizes para uso seguro da linguagem C.
+
+Qualificação de ferramenta é um assunto próprio. Usar uma ferramenta
+comercial não significa automaticamente que ela esteja qualificada para o
+contexto e os créditos pretendidos pelo projeto.
+
+
+12. ROTEIRO PRÁTICO DE ESTUDO COM O GPWS
+-----------------------------------------
+  [1] Ler e revisar docs/REQUIREMENTS.md.
+  [2] Relacionar cada requisito a um ou mais testes.
+  [3] Identificar valores nominais, limites e casos de robustez.
+  [4] Estudar as decisões em docs/MCDC_MATRIX.md.
+  [5] Compilar com "make".
+  [6] Executar testes com "make test".
+  [7] Executar sanitizadores com "make sanitize".
+  [8] Medir linhas e ramos com "make coverage".
+  [9] Instrumentar MC/DC com "make ctc" quando o Testwell estiver instalado.
+  [10] Investigar cada ponto não coberto no relatório.
+  [11] Registrar correções, justificativas e regressões.
+  [12] Produzir um pequeno relatório final de V&V do projeto.
+
+
+13. CHECKLIST FINAL
+-------------------
+  [ ] Os requisitos são claros, consistentes e testáveis?
+  [ ] Cada requisito possui teste e resultado esperado?
+  [ ] Cada elemento de código possui justificativa em requisito?
+  [ ] Foram testados valores nominais, limites e robustez?
+  [ ] Todos os testes passam de forma reproduzível?
+  [ ] A cobertura estrutural requerida foi atingida e analisada?
+  [ ] Cada condição MC/DC possui um par de independência válido?
+  [ ] Código não coberto foi investigado, e não apenas ignorado?
+  [ ] Anomalias estão registradas e possuem disposição?
+  [ ] Versões de fontes, testes, compilador e ferramentas foram registradas?
+  [ ] As evidências podem ser reproduzidas por outra pessoa?
+  [ ] As limitações educacionais do projeto estão declaradas?
+
+
+14. GUIA PRÁTICO DOS COMANDOS MAKE
+-----------------------------------
+O programa "make" automatiza comandos definidos no arquivo Makefile.
+
+IMPORTANTE: make não é o compilador. Neste projeto, ele chama o GCC com as
+opções corretas, cria diretórios, executa os testes e chama ferramentas de
+cobertura. Cada operação configurada no Makefile é chamada de "alvo".
+
+
+14.1 COMPILAR O SIMULADOR
+-------------------------
+Comando:
+
+    make
+
+O que acontece:
+
+  1. make verifica as dependências do alvo principal;
+  2. cria o diretório build/ se ele não existir;
+  3. chama o GCC para compilar src/gpws.c e src/main.c;
+  4. gera o executável build/gpws_demo.
+
+Comando GCC equivalente, de forma aproximada:
+
+    gcc -Iinclude -std=c99 -Wall -Wextra -Werror \
+        -Wconversion -Wsign-conversion -pedantic \
+        src/gpws.c src/main.c -lm -o build/gpws_demo
+
+Principais opções:
+
+  - -Iinclude: adiciona include/ à busca de arquivos de cabeçalho;
+  - -std=c99: seleciona o padrão C99;
+  - -Wall -Wextra: habilitam diversos avisos do compilador;
+  - -Werror: transforma avisos em erros de compilação;
+  - -Wconversion: alerta sobre conversões potencialmente perigosas;
+  - -Wsign-conversion: alerta sobre conversões entre signed e unsigned;
+  - -pedantic: exige maior conformidade com o padrão C selecionado;
+  - -lm: liga a biblioteca matemática;
+  - -o: define o nome do executável gerado.
+
+Se nada mudou desde a última compilação, make pode responder:
+
+    make: Nothing to be done for 'all'.
+
+Isso não é erro. Significa que o executável já está atualizado.
+
+
+14.2 EXECUTAR A DEMONSTRAÇÃO
+-----------------------------
+Comando:
+
+    make run
+
+O que acontece:
+
+  1. compila o simulador caso seja necessário;
+  2. executa ./build/gpws_demo;
+  3. mostra no terminal os cenários STANDBY, WARNING, CRITICAL e FAULT.
+
+Arquivo gerado/utilizado:
+
+    build/gpws_demo
+
+
+14.3 COMPILAR E EXECUTAR OS TESTES UNITÁRIOS
+--------------------------------------------
+Comando:
+
+    make test
+
+Fontes compilados:
+
+    src/gpws.c
+    tests/test_gpws.c
+    tests/unity/unity.c
+
+Executável gerado:
+
+    build/tests/test_runner
+
+Resultado esperado atualmente:
+
+    20 casos de teste
+    79 asserções executadas
+    79 asserções aprovadas
+    0 falhas
+
+Uma asserção compara o comportamento obtido com o comportamento esperado.
+Por exemplo:
+
+    TEST_ASSERT_EQUAL_INT(GPWS_STATE_CRITICAL,
+                          gpws.output.system_state);
+
+Se o programa retornar outro estado, a asserção falha e o executável de teste
+termina com um código de erro.
+
+
+14.4 EXECUTAR SANITIZADORES
+---------------------------
+Comando:
+
+    make sanitize
+
+O projeto é compilado com:
+
+    -fsanitize=address,undefined
+
+Ferramentas ativadas:
+
+  - AddressSanitizer (ASan): procura acessos inválidos à memória, uso apó
+    liberação e outros erros de memória;
+
+  - UndefinedBehaviorSanitizer (UBSan): procura comportamentos indefinidos,
+    como determinadas operações aritméticas inválidas.
+
+Executável gerado:
+
+    build/tests/test_runner_sanitize
+
+Neste projeto, a detecção de vazamentos é desabilitada durante esse alvo porque
+o ambiente de execução pode usar ptrace. O código GPWS também não realiza
+alocação dinâmica.
+
+Sanitizadores analisam problemas observados durante uma execução. Eles não
+provam que o programa está livre de todos os defeitos.
+
+
+14.5 MEDIR COBERTURA COM GCOV
+-----------------------------
+Comando:
+
+    make coverage
+
+Fluxo executado:
+
+    compilação com --coverage
+             |
+             v
+    execução dos testes
+             |
+             v
+    geração dos contadores .gcno e .gcda
+             |
+             v
+    execução do gcov
+             |
+             v
+    arquivo gpws.c.gcov
+
+Diretório utilizado:
+
+    build/coverage/
+
+Arquivo legível gerado:
+
+    build/coverage/gpws.c.gcov
+
+Resultado medido na campanha atual:
+
+    Lines executed:100.00% of 186
+    Branches executed:100.00% of 108
+    Taken at least once:100.00% of 108
+    Calls executed:100.00% of 18
+
+Interpretação:
+
+  - Lines executed: quantas linhas instrumentáveis foram executadas;
+  - Branches executed: quantos ramos foram alcançados;
+  - Taken at least once: quantos resultados dos ramos ocorreram ao menos uma vez;
+  - Calls executed: quantas chamadas instrumentadas foram executadas.
+
+No arquivo .gcov, o número à esquerda indica aproximadamente quantas vezes a
+linha foi executada. "#####" indica linha executável não alcançada. Um traço
+indica uma linha sem instrução executável, como comentário ou chave isolada.
+
+IMPORTANTE: 100% de linhas e branches no gcov não comprova automaticamente
+100% MC/DC. O Testwell CTC++ será usado para medir a independência das
+condições compostas.
+
+
+14.6 INSTRUMENTAR COM TESTWELL CTC++
+------------------------------------
+Comando, depois da instalação e ativação da licença:
+
+    make ctc
+
+Fluxo esperado:
+
+  1. o comando ctc instrumenta o código em modo multicondition;
+  2. o GCC compila a versão instrumentada;
+  3. os testes são executados;
+  4. MON.sym descreve os pontos instrumentados;
+  5. MON.dat recebe os contadores da execução;
+  6. ctcreport gera o relatório HTML.
+
+Opção principal:
+
+    ctc -i m
+
+"m" seleciona instrumentação multicondition, necessária para obter a medida
+MC/DC.
+
+Relatório esperado:
+
+    build/ctc/html/index.html
+
+Medidas solicitadas pelo Makefile:
+
+    mcdc,d,s,f
+
+  - mcdc: Modified Condition/Decision Coverage;
+  - d: cobertura de decisão;
+  - s: cobertura de instrução;
+  - f: cobertura de função.
+
+Se o Testwell não estiver instalado ou não estiver no PATH, a saída será:
+
+    Erro: comando 'ctc' não encontrado.
+
+Essa mensagem não indica defeito no GPWS. Indica apenas que a ferramenta ainda
+não está disponível no ambiente.
+
+
+14.7 LIMPAR OS ARQUIVOS GERADOS
+-------------------------------
+Comando:
+
+    make clean
+
+O alvo remove somente:
+
+    build/
+
+Conteúdo normalmente removido:
+
+  - build/gpws_demo;
+  - build/tests/test_runner;
+  - build/tests/test_runner_sanitize;
+  - arquivos e relatórios do gcov;
+  - futura saída instrumentada do Testwell.
+
+O comando NÃO remove:
+
+    src/
+    include/
+    tests/
+    docs/
+    Makefile
+    README.md
+
+Portanto, "make clean" não apaga o projeto. Ele remove apenas resultados que
+podem ser reconstruídos. Para recriar os arquivos:
+
+    make
+    make test
+    make coverage
+
+Uma construção limpa é útil para confirmar que nenhum arquivo antigo está
+mascarando um problema.
+
+
+14.8 MOSTRAR A AJUDA
+--------------------
+Comando:
+
+    make help
+
+Mostra um resumo dos alvos definidos no Makefile.
+
+
+14.9 SEQUÊNCIAS RECOMENDADAS
+-----------------------------
+Estudo e desenvolvimento normal:
+
+    make
+    make test
+    make sanitize
+    make coverage
+
+Reconstrução completa:
+
+    make clean
+    make
+    make test
+    make sanitize
+    make coverage
+
+Depois da instalação do Testwell:
+
+    make clean
+    make test
+    make ctc
+
+
+14.10 RESUMO RÁPIDO
+--------------------
+    Comando          Função
+    ---------------  ------------------------------------------------
+    make             Compila o simulador GPWS
+    make run         Compila e executa os cenários
+    make test        Compila e executa os testes unitários
+    make sanitize    Executa testes com ASan e UBSan
+    make coverage    Mede linhas e ramos com GCC/gcov
+    make ctc         Instrumenta e gera cobertura com Testwell CTC++
+    make clean       Remove somente arquivos gerados em build/
+    make help        Exibe a ajuda do Makefile
+
+
+======================================================================
+Criado por: Ricardo
+Objetivo: desenvolvimento profissional em V&V de software aeroespacial
+Projeto: Simulador Educacional GPWS em C
+======================================================================
